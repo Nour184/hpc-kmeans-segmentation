@@ -1,0 +1,45 @@
+# Build outputs
+build/
+out/
+cmake-build-*/
+
+# Compiled binaries & object files
+*.exe
+*.out
+*.app
+*.o
+*.obj
+*.lib
+*.a
+*.dll
+*.so
+*.dylib
+*.pdb
+*.ilk
+
+# Visual Studio / MSVC
+.vs/
+x64/
+x86/
+Debug/
+Release/
+*.sln
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.suo
+*.user
+
+# VS Code / Antigravity / CLion
+.vscode/
+.antigravity/
+.idea/
+
+# Generated segmented images (keep the folder via .gitkeep)
+data/output/*
+!data/output/.gitkeep
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
