@@ -55,3 +55,8 @@ if(MPI_CXX_FOUND)
 else()
     message(WARNING "MPI not found: skipping kmeans_mpi target. Install MS-MPI (Windows) or OpenMPI (Linux/WSL) to build it.")
 endif()
+
+# 4. Interactive Launcher
+add_executable(kmeans_launcher
+    src/launcher/main_launcher.cpp
+)
