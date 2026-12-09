@@ -3,7 +3,8 @@
 */
 #pragma once
 #include <vector>
-
+#include <omp.h>
+#include "constants.h"
 /*
  * OpenMP Assignment Step (runs once per K-Means iteration):
  * Assigns each pixel in parallel to its closest centroid and collects
