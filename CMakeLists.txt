@@ -11,6 +11,13 @@ if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
+# Place all built executables directly in build/ across Ninja, MinGW, MSVC, Linux, and macOS
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+foreach(OUTPUTCONFIG IN ITEMS DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
+    string(TOUPPER "${OUTPUTCONFIG}" OUTPUTCONFIG_UPPER)
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${OUTPUTCONFIG_UPPER} "${CMAKE_BINARY_DIR}")
+endforeach()
+
 # Shared I/O library (compiles stb_image once, shared by all 3 executables)
 add_library(common_io STATIC
     src/common/io.cpp
@@ -19,6 +26,9 @@ add_library(common_io STATIC
 target_include_directories(common_io
     PUBLIC
         "${CMAKE_SOURCE_DIR}/src/common/include"
+)
+
+target_include_directories(common_io
     SYSTEM PUBLIC
         "${CMAKE_SOURCE_DIR}/helper_library"
 )
@@ -38,7 +48,7 @@ target_link_libraries(kmeans_seq PRIVATE common_io)
 find_package(OpenMP)
 if(OpenMP_CXX_FOUND)
     add_executable(kmeans_omp
-        src/openMP/main_omp.cpp
+        src/openmp/main_omp.cpp
     )
     target_link_libraries(kmeans_omp PRIVATE common_io OpenMP::OpenMP_CXX)
 else()
@@ -49,7 +59,7 @@ endif()
 find_package(MPI)
 if(MPI_CXX_FOUND)
     add_executable(kmeans_mpi
-        src/MPI/main_mpi.cpp
+        src/mpi/main_mpi.cpp
     )
     target_link_libraries(kmeans_mpi PRIVATE common_io MPI::MPI_CXX)
 else()

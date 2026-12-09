@@ -67,7 +67,7 @@ cmake -S . -B build
 cmake --build build --config Release
 ```
 
-> **Visual Studio Generator Note:** If CMake uses Visual Studio instead of Ninja/MinGW, your `.exe` files are placed in `build\Release\` instead of `build\`. Either pass `-G Ninja` when configuring, or run the binaries directly from `build\Release\`.
+> **Visual Studio Generator Note:** `CMakeLists.txt` is configured to place all compiled `.exe` binaries directly inside `build\` even when using multi-config generators like Visual Studio.
 
 ### Linux / WSL / macOS
 ```bash
@@ -96,25 +96,25 @@ Run the launcher from the **project root folder** (do not `cd` into `build/`):
 #### Windows (PowerShell)
 ```powershell
 # Sequential: <input> <output> <K>
-.\build\kmeans_seq.exe data/input/test.jpg data/output/seq.png 3
+.\build\kmeans_seq.exe data/input/TA_provided.jpg data/output/seq.png 3
 
 # OpenMP: <input> <output> <K> <num_threads>
-.\build\kmeans_omp.exe data/input/test.jpg data/output/omp.png 3 4
+.\build\kmeans_omp.exe data/input/TA_provided.jpg data/output/omp.png 3 4
 
 # MPI: mpiexec -n <num_processes> kmeans_mpi.exe <input> <output> <K>
-mpiexec -n 4 .\build\kmeans_mpi.exe data/input/test.jpg data/output/mpi.png 3
+mpiexec -n 4 .\build\kmeans_mpi.exe data/input/TA_provided.jpg data/output/mpi.png 3
 ```
 
 #### Linux / WSL / macOS
 ```bash
 # Sequential
-./build/kmeans_seq data/input/test.jpg data/output/seq.png 3
+./build/kmeans_seq data/input/TA_provided.jpg data/output/seq.png 3
 
 # OpenMP
-./build/kmeans_omp data/input/test.jpg data/output/omp.png 3 4
+./build/kmeans_omp data/input/TA_provided.jpg data/output/omp.png 3 4
 
 # MPI
-mpiexec -n 4 ./build/kmeans_mpi data/input/test.jpg data/output/mpi.png 3
+mpiexec -n 4 ./build/kmeans_mpi data/input/TA_provided.jpg data/output/mpi.png 3
 ```
 
 ---

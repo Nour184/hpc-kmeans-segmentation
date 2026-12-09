@@ -31,7 +31,7 @@ public:
     static unsigned char centroidToPixel(double value) {
         if (value < MIN_INTENSITY) value = MIN_INTENSITY;
         if (value > MAX_INTENSITY) value = MAX_INTENSITY;
-        return (unsigned char)(round(value));
+        return (unsigned char)(std::round(value));
     }
 };
 

@@ -27,6 +27,10 @@ int main() {
         cout << "Choose an option (1-4): ";
         cin >> choice;
 
+        if (cin.eof()) {
+            break;
+        }
+
         // Prevent infinite loop if the user types letters instead of a number
         if (cin.fail()) {
             cin.clear();
@@ -34,6 +38,7 @@ int main() {
             cout << "Invalid input. Please enter a number (1-4).\n";
             continue;
         }
+        cin.ignore(1000, '\n'); // clear leftover newline before getline()
 
         if (choice == 4) {
             cout << "Exiting...\n";
@@ -50,11 +55,16 @@ int main() {
         int k = 3;
         int workers = 1;
 
-        cout << "Input image path (e.g. data/input/test.jpg): ";
-        cin >> inputPath;
+        cout << "Input image path (e.g. data/input/TA_provided.jpg): ";
+        getline(cin, inputPath);
 
         cout << "Output image path (e.g. data/output/out.png): ";
-        cin >> outputPath;
+        getline(cin, outputPath);
+
+        if (inputPath.empty() || outputPath.empty()) {
+            cout << "Error: paths cannot be empty.\n";
+            continue;
+        }
 
         cout << "Number of clusters (K): ";
         cin >> k;
@@ -66,10 +76,11 @@ int main() {
             continue;
         }
 
+        string quotedArgs = "\"" + inputPath + "\" \"" + outputPath + "\" " + to_string(k);
         string command = "";
 
         if (choice == 1) {
-            command = prefix + "kmeans_seq" + ext + " " + inputPath + " " + outputPath + " " + to_string(k);
+            command = prefix + "kmeans_seq" + ext + " " + quotedArgs;
         }
         else if (choice == 2) {
             cout << "Number of threads: ";
@@ -82,7 +93,7 @@ int main() {
                 continue;
             }
 
-            command = prefix + "kmeans_omp" + ext + " " + inputPath + " " + outputPath + " " + to_string(k) + " " + to_string(workers);
+            command = prefix + "kmeans_omp" + ext + " " + quotedArgs + " " + to_string(workers);
         }
         else if (choice == 3) {
             cout << "Number of processes: ";
@@ -95,7 +106,7 @@ int main() {
                 continue;
             }
 
-            command = "mpiexec -n " + to_string(workers) + " " + prefix + "kmeans_mpi" + ext + " " + inputPath + " " + outputPath + " " + to_string(k);
+            command = "mpiexec -n " + to_string(workers) + " " + prefix + "kmeans_mpi" + ext + " " + quotedArgs;
         }
 
         cout << "\nRunning: " << command << "\n\n";
