@@ -1,35 +1,204 @@
 #include <iostream>
+#include <iomanip>
+#include <sstream>
+#include <string>
+#include <vector>
+#include <stdexcept>
 #include <mpi.h>
 #include "constants.h"
 #include "io.h"
 
 using namespace std;
-int main(int argc, char* argv[]){
+
+int main(int argc, char* argv[]) {
+
+    // Step 1: Initialize MPI
     MPI_Init(&argc, &argv);
 
     int rank = 0;
     int numProcs = 1;
+
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
     MPI_Comm_size(MPI_COMM_WORLD, &numProcs);
-    
-    if (argc < 4) {
+
+    // Step 2: Validate command-line arguments
+    if (argc != 4) {
+
         if (rank == 0) {
-            cerr << "Usage: mpiexec -n <P> " << argv[0] << " <input_path> <output_path> <K>\n";
+            cerr << "Usage: mpiexec -n <P> "
+                 << argv[0]
+                 << " <input_path> <output_path> <K>\n";
         }
+
         MPI_Finalize();
         return 1;
     }
 
+    // Step 3: Read arguments
     string inputPath = argv[1];
     string outputPath = argv[2];
-    int k = stoi(argv[3]);
 
-    if (k <= 0) {
-        if (rank == 0) {
-            cerr << "Error: K must be a positive number.\n";
+    int k = 0;
+
+    try {
+        string kArg = argv[3];
+        size_t pos = 0;
+        k = stoi(kArg, &pos);
+
+        if (pos != kArg.size() || k <= 0) {
+            throw invalid_argument("Invalid K");
         }
+    }
+    catch (...) {
+
+        if (rank == 0) {
+            cerr << "Error: K must be a positive integer.\n";
+        }
+
         MPI_Finalize();
         return 1;
     }
+
+    if (rank == 0) {
+        cout << "Input: " << inputPath << endl;
+        cout << "Output: " << outputPath << endl;
+        cout << "K: " << k << endl;
+        cout << "Processes: " << numProcs << endl;
+    }
+
+    // Step 4: Load image on Rank 0 only
+    grayScaleImg img;
+
+    int width = 0;
+    int height = 0;
+    int load_ok = 1;
+
+    if (rank == 0) {
+
+        cout << "Loading image..." << endl;
+
+        if (!img.load_img(inputPath)) {
+
+            cerr << "Error: Could not load image: "
+                 << inputPath << endl;
+
+            load_ok = 0;
+        }
+        else {
+
+            width = img.getWidth();
+            height = img.getHeight();
+
+            cout << "Image loaded successfully!" << endl;
+            cout << "Width: " << width << endl;
+            cout << "Height: " << height << endl;
+            cout << "Total pixels: "
+                 << static_cast<long long>(width) * height << endl;
+        }
+    }
+
+    // Step 5: Broadcast image loading status
+    MPI_Bcast(
+        &load_ok,
+        1,
+        MPI_INT,
+        0,
+        MPI_COMM_WORLD
+    );
+
+    // If image loading failed, all processes exit
+    if (!load_ok) {
+
+        MPI_Finalize();
+        return 1;
+    }
+
+    // Step 6: Broadcast image dimensions
+    MPI_Bcast(
+        &width,
+        1,
+        MPI_INT,
+        0,
+        MPI_COMM_WORLD
+    );
+
+    MPI_Bcast(
+        &height,
+        1,
+        MPI_INT,
+        0,
+        MPI_COMM_WORLD
+    );
+
+    // Every process can now calculate the total pixels
+    int n = width * height;
+
+    // Step 7: Initialize centroids on Rank 0,
+    // and prepare receiving storage on all other ranks
+    vector<double> centroids;
+
+    if (rank == 0) {
+        centroids = KMeansConfig::initCentroids(k);
+    }
+    else {
+        centroids.resize(k);
+    }
+
+    // Step 8: Broadcast centroids to all processes
+    MPI_Bcast(
+        centroids.data(),
+        k,
+        MPI_DOUBLE,
+        0,
+        MPI_COMM_WORLD
+    );
+
+    // Step 9: Calculate pixel distribution
+    vector<int> counts(numProcs);
+    vector<int> displs(numProcs);
+
+    int base = n / numProcs;
+    int remainder = n % numProcs;
+
+    int offset = 0;
+
+    for (int r = 0; r < numProcs; r++) {
+
+        // How many pixels this rank receives
+        counts[r] = base + (r < remainder ? 1 : 0);
+
+        // Where this rank's pixels start in the original array
+        displs[r] = offset;
+
+        // Move to the next starting position
+        offset += counts[r];
+    }
+
+    // Step 10: Allocate local pixel buffer
+    vector<unsigned char> local(counts[rank]);
+
+    // Step 11: Distribute pixels from Rank 0 to all processes
+    MPI_Scatterv(
+        rank == 0 ? img.data() : nullptr,
+        counts.data(),
+        displs.data(),
+        MPI_UNSIGNED_CHAR,
+        local.data(),
+        counts[rank],
+        MPI_UNSIGNED_CHAR,
+        0,
+        MPI_COMM_WORLD
+    );
+
+    // Temporary diagnostic: confirm each rank received its pixels
+    cout << "Rank " << rank
+         << " received " << local.size()
+         << " pixels." << endl;
+
+    // ---- Next steps (assign, update, reduce, gather, save) go here ----
+
+    // Finish MPI
+    MPI_Finalize();
+
     return 0;
 }
