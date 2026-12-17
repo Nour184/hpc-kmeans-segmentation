@@ -24,5 +24,24 @@ void assignPixels_omp(const std::vector<unsigned char> &input_pixels, const std:
                       std::vector<long long>& pixelCountPerCluster);
 
 
-//TODO: functions for update centroids & reconstruction of the image...ex:
-void updateCentroids_omp(/*add ur stuff*/);
+/*
+ * Centroid Update Step (runs once per K-Means iteration, after assignPixels_omp):
+ * Recomputes each cluster's centroid as the mean intensity of its assigned pixels.
+ * Clusters with 0 assigned pixels are left unchanged (empty-cluster safeguard).
+ *
+ * Inputs:
+ *   - centroids            : Current cluster center values (size = K); updated in-place.
+ *   - totalIntensity       : Sum of pixel intensities per cluster (size = K).
+ *   - pixelCountPerCluster : Number of pixels assigned to each cluster (size = K).
+ *
+ * Returns:
+ *   - true  if at least one centroid shifted by >= KMeansConfig::CONVERGENCE_EPSILON
+ *           (keep iterating).
+ *   - false if all centroids shifted by < KMeansConfig::CONVERGENCE_EPSILON
+ *           (converged — stop iterating).
+ */
+bool updateCentroids_omp(std::vector<double>& centroids,
+                         const std::vector<double>& totalIntensity,
+                         const std::vector<long long>& pixelCountPerCluster);
+
+// TODO: function for image reconstruction (mapping labels -> centroids -> output pixels)
