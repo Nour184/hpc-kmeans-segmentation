@@ -2,9 +2,10 @@
 """
 Benchmark script for OpenMP 1D K-Means grayscale image segmentation.
 
-Runs `build/kmeans_omp` across multiple thread counts, verifies byte-identical
-segmented outputs against the 1-thread baseline, and reports mean/min/std time,
-speedup, and parallel efficiency.
+Runs `build/kmeans_omp` across multiple thread counts and OpenMP scheduling
+policies (e.g. static, dynamic, dynamic:1024), verifies byte-identical outputs
+against the 1-thread static baseline, and reports mean/min/std time, speedup,
+and parallel efficiency.
 """
 
 import argparse
@@ -27,8 +28,41 @@ def default_binary_path() -> Path:
     return Path("build") / exe
 
 
-def run_once(binary: Path, image: Path, output: Path, k: int, threads: int) -> tuple[int, float]:
-    cmd = [str(binary), str(image), str(output), str(k), str(threads)]
+def parse_schedule_spec(spec: str) -> tuple[str, int, str]:
+    """Parse 'static', 'dynamic', or 'dynamic:1024' -> (name, chunk_size, label)."""
+    if ":" in spec:
+        name, chunk_str = spec.split(":", 1)
+        chunk = int(chunk_str)
+        if chunk < 0:
+            raise ValueError(f"Chunk size must be >= 0 in '{spec}'")
+    else:
+        name, chunk = spec, 0
+
+    if name not in {"static", "dynamic", "guided"}:
+        raise ValueError(f"Unsupported schedule '{name}' (use static, dynamic, or guided)")
+
+    label = f"{name}({chunk})" if chunk > 0 else name
+    return name, chunk, label
+
+
+def run_once(
+    binary: Path,
+    image: Path,
+    output: Path,
+    k: int,
+    threads: int,
+    schedule: str,
+    chunk_size: int,
+) -> tuple[int, float]:
+    cmd = [
+        str(binary),
+        str(image),
+        str(output),
+        str(k),
+        str(threads),
+        schedule,
+        str(chunk_size),
+    ]
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(
@@ -38,18 +72,14 @@ def run_once(binary: Path, image: Path, output: Path, k: int, threads: int) -> t
 
     match = TIME_PATTERN.search(result.stdout)
     if not match:
-        raise RuntimeError(
-            f"Could not parse timing from output:\n{result.stdout}"
-        )
+        raise RuntimeError(f"Could not parse timing from output:\n{result.stdout}")
 
-    iterations = int(match.group(1))
-    elapsed_ms = float(match.group(2))
-    return iterations, elapsed_ms
+    return int(match.group(1)), float(match.group(2))
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Benchmark kmeans_omp across different OpenMP thread counts."
+        description="Benchmark kmeans_omp across OpenMP schedules and thread counts."
     )
     parser.add_argument(
         "--image",
@@ -71,16 +101,24 @@ def main() -> int:
         help="Thread counts to benchmark (default: 1 2 4 8)",
     )
     parser.add_argument(
+        "--schedules",
+        type=str,
+        nargs="+",
+        default=["static", "dynamic", "dynamic:1024"],
+        help="Schedules to compare, optionally with ':chunk_size' "
+        "(default: static dynamic dynamic:1024)",
+    )
+    parser.add_argument(
         "--runs",
         type=int,
         default=5,
-        help="Measured runs per thread count (default: 5)",
+        help="Measured runs per configuration (default: 5)",
     )
     parser.add_argument(
         "--warmup",
         type=int,
         default=1,
-        help="Warmup runs per thread count before measuring (default: 1)",
+        help="Warmup runs per configuration before measuring (default: 1)",
     )
     parser.add_argument(
         "--binary",
@@ -102,7 +140,10 @@ def main() -> int:
     args = parser.parse_args()
 
     if not args.binary.exists():
-        print(f"Error: binary not found at '{args.binary}'. Build first with: cmake --build build", file=sys.stderr)
+        print(
+            f"Error: binary not found at '{args.binary}'. Build first with: cmake --build build",
+            file=sys.stderr,
+        )
         return 1
     if not args.image.exists():
         print(f"Error: input image not found at '{args.image}'.", file=sys.stderr)
@@ -111,17 +152,26 @@ def main() -> int:
         print("Error: --k, --runs, and all --threads values must be positive.", file=sys.stderr)
         return 1
 
-    out_dir = Path("data/output")
-    out_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        parsed_schedules = [parse_schedule_spec(s) for s in dict.fromkeys(args.schedules)]
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
 
-    # Ensure thread counts are unique and preserve order (put 1 first if present for baseline)
     thread_list = list(dict.fromkeys(args.threads))
     if 1 in thread_list:
         thread_list.remove(1)
         thread_list.insert(0, 1)
 
+    out_dir = Path("data/output")
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    sched_labels = [lbl for _, _, lbl in parsed_schedules]
     print(f"Benchmarking {args.binary}")
-    print(f"Image: {args.image} | K={args.k} | Threads={thread_list} | Warmup={args.warmup} | Runs={args.runs}\n")
+    print(
+        f"Image: {args.image} | K={args.k} | Threads={thread_list} | "
+        f"Schedules={sched_labels} | Warmup={args.warmup} | Runs={args.runs}\n"
+    )
 
     results = []
     baseline_output: Path | None = None
@@ -129,64 +179,71 @@ def main() -> int:
     generated_files: list[Path] = []
 
     try:
-        for t in thread_list:
-            out_path = out_dir / f"_bench_omp_k{args.k}_t{t}.png"
-            generated_files.append(out_path)
+        for sched_name, chunk_size, sched_label in parsed_schedules:
+            safe_sched = f"{sched_name}_{chunk_size}"
+            for t in thread_list:
+                out_path = out_dir / f"_bench_omp_k{args.k}_{safe_sched}_t{t}.png"
+                generated_files.append(out_path)
 
-            for _ in range(args.warmup):
-                run_once(args.binary, args.image, out_path, args.k, t)
+                for _ in range(args.warmup):
+                    run_once(args.binary, args.image, out_path, args.k, t, sched_name, chunk_size)
 
-            times_ms = []
-            iterations = 0
-            for _ in range(args.runs):
-                iterations, elapsed_ms = run_once(args.binary, args.image, out_path, args.k, t)
-                times_ms.append(elapsed_ms)
+                times_ms = []
+                iterations = 0
+                for _ in range(args.runs):
+                    iterations, elapsed_ms = run_once(
+                        args.binary, args.image, out_path, args.k, t, sched_name, chunk_size
+                    )
+                    times_ms.append(elapsed_ms)
 
-            mean_ms = statistics.mean(times_ms)
-            min_ms = min(times_ms)
-            std_ms = statistics.stdev(times_ms) if len(times_ms) > 1 else 0.0
+                mean_ms = statistics.mean(times_ms)
+                min_ms = min(times_ms)
+                std_ms = statistics.stdev(times_ms) if len(times_ms) > 1 else 0.0
 
-            if baseline_output is None:
-                baseline_output = out_path
-                baseline_mean_ms = mean_ms
-                exact_match = True
-            else:
-                exact_match = filecmp.cmp(baseline_output, out_path, shallow=False)
+                if baseline_output is None:
+                    baseline_output = out_path
+                    baseline_mean_ms = mean_ms
+                    exact_match = True
+                else:
+                    exact_match = filecmp.cmp(baseline_output, out_path, shallow=False)
 
-            speedup = baseline_mean_ms / mean_ms if mean_ms > 0 else 0.0
-            efficiency = (speedup / t) * 100.0 if t > 0 else 0.0
+                speedup = baseline_mean_ms / mean_ms if mean_ms > 0 else 0.0
+                efficiency = (speedup / t) * 100.0 if t > 0 else 0.0
 
-            results.append(
-                {
-                    "threads": t,
-                    "iterations": iterations,
-                    "mean_ms": mean_ms,
-                    "min_ms": min_ms,
-                    "std_ms": std_ms,
-                    "speedup": speedup,
-                    "efficiency_pct": efficiency,
-                    "exact_match": exact_match,
-                }
-            )
+                results.append(
+                    {
+                        "schedule": sched_label,
+                        "threads": t,
+                        "iterations": iterations,
+                        "mean_ms": mean_ms,
+                        "min_ms": min_ms,
+                        "std_ms": std_ms,
+                        "speedup": speedup,
+                        "efficiency_pct": efficiency,
+                        "exact_match": exact_match,
+                    }
+                )
     finally:
         if not args.keep_outputs:
             for f in generated_files:
                 if f.exists():
                     f.unlink()
 
-    # Print formatted table
+    # Print formatted comparison table
     header = (
-        f"{'Threads':>7} | {'Iters':>5} | {'Mean (ms)':>10} | {'Min (ms)':>9} | "
-        f"{'Std (ms)':>8} | {'Speedup':>8} | {'Efficiency':>10} | {'Match':>5}"
+        f"{'Schedule':<14} | {'Threads':>7} | {'Iters':>5} | {'Mean (ms)':>10} | "
+        f"{'Min (ms)':>9} | {'Std (ms)':>8} | {'Speedup':>8} | {'Efficiency':>10} | {'Match':>5}"
     )
     print(header)
     print("-" * len(header))
-    for r in results:
+    for i, r in enumerate(results):
+        if i > 0 and results[i - 1]["schedule"] != r["schedule"]:
+            print("-" * len(header))
         match_str = "OK" if r["exact_match"] else "DIFF!"
         print(
-            f"{r['threads']:>7d} | {r['iterations']:>5d} | {r['mean_ms']:>10.3f} | "
-            f"{r['min_ms']:>9.3f} | {r['std_ms']:>8.3f} | {r['speedup']:>7.2f}x | "
-            f"{r['efficiency_pct']:>9.1f}% | {match_str:>5}"
+            f"{r['schedule']:<14} | {r['threads']:>7d} | {r['iterations']:>5d} | "
+            f"{r['mean_ms']:>10.3f} | {r['min_ms']:>9.3f} | {r['std_ms']:>8.3f} | "
+            f"{r['speedup']:>7.2f}x | {r['efficiency_pct']:>9.1f}% | {match_str:>5}"
         )
 
     if args.csv is not None:
@@ -198,7 +255,7 @@ def main() -> int:
         print(f"\nSaved CSV to {args.csv}")
 
     if any(not r["exact_match"] for r in results):
-        print("\nWARNING: Output PNG mismatch detected across thread counts!", file=sys.stderr)
+        print("\nWARNING: Output PNG mismatch detected across configurations!", file=sys.stderr)
         return 2
 
     return 0

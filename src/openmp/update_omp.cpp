@@ -37,7 +37,7 @@ void reconstructImage_omp(const std::vector<int>& labels,
 
     int num_pixels = static_cast<int>(labels.size());
 
-    #pragma omp parallel for schedule(static)
+    #pragma omp parallel for schedule(runtime)
     for (int i = 0; i < num_pixels; i++) {
         output_pixels[i] = palette[labels[i]];
     }

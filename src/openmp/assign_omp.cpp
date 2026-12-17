@@ -20,9 +20,9 @@ void assignPixels_omp(const std::vector<unsigned char> &input_pixels, const std:
     vector<double> intensity_pThread(k,0.0);
     vector<long long> pixels_pThread(k,0);
 
-    //dont need scheduling since all iterations do the same work (equal work chunks)
+    //schedule(runtime) allows selecting static/dynamic/guided at runtime via omp_set_schedule()
     //dont need a barrier at the end of the for loop
-    #pragma omp for schedule(static) nowait 
+    #pragma omp for schedule(runtime) nowait
     for(int i = 0; i < num_pixels; i++){
 
         double pixel = (double)input_pixels[i];
