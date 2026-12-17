@@ -69,12 +69,84 @@ def run_once(
             f"Command failed (exit {result.returncode}): {' '.join(cmd)}\n"
             f"stderr: {result.stderr.strip()}"
         )
+    if "nan" in result.stdout.lower() or "inf" in result.stdout.lower():
+        raise RuntimeError(f"NaN/Inf detected in output:\n{result.stdout}")
 
     match = TIME_PATTERN.search(result.stdout)
     if not match:
         raise RuntimeError(f"Could not parse timing from output:\n{result.stdout}")
 
     return int(match.group(1)), float(match.group(2))
+
+
+def run_stress_suite(binary: Path, out_dir: Path) -> int:
+    """Run edge-case stress tests using the shared test images in data/input/."""
+    cases = [
+        (
+            "Odd/Prime Dims",
+            Path("data/input/odd_101x73.png"),
+            4,
+            [(1, "static", 0), (3, "static", 0), (5, "static", 0), (7, "static", 0), (5, "dynamic", 16)],
+        ),
+        (
+            "1x1 Minimal",
+            Path("data/input/tiny_1x1.png"),
+            3,
+            [(1, "static", 0), (4, "static", 0), (4, "dynamic", 1)],
+        ),
+        (
+            "Empty Clusters",
+            Path("data/input/solid_200x200.png"),
+            5,
+            [(1, "static", 0), (4, "static", 0), (7, "dynamic", 64)],
+        ),
+        (
+            "Single Cluster",
+            Path("data/input/TA_provided.jpg"),
+            1,
+            [(1, "static", 0), (3, "static", 0), (7, "static", 0)],
+        ),
+        (
+            "High K (K=8)",
+            Path("data/input/TA_provided.jpg"),
+            8,
+            [(1, "static", 0), (3, "static", 0), (5, "static", 0), (7, "dynamic", 512)],
+        ),
+    ]
+
+    print(f"Running OpenMP edge-case stress suite ({len(cases)} cases)...\n")
+    header = f"{'Test Case':<16} | {'Image':<28} | {'K':>2} | {'Iters':>5} | {'Configs':>7} | {'Result':>6}"
+    print(header)
+    print("-" * len(header))
+
+    all_passed = True
+    generated: list[Path] = []
+    try:
+        for name, img, k, configs in cases:
+            if not img.exists():
+                print(f"Error: missing test image '{img}'.", file=sys.stderr)
+                return 1
+            base_out: Path | None = None
+            passed = True
+            iters = 0
+            for idx, (t, sched, chunk) in enumerate(configs):
+                out_path = out_dir / f"_stress_{img.stem}_k{k}_{idx}.png"
+                generated.append(out_path)
+                iters, _ = run_once(binary, img, out_path, k, t, sched, chunk)
+                if base_out is None:
+                    base_out = out_path
+                elif not filecmp.cmp(base_out, out_path, shallow=False):
+                    passed = False
+            all_passed = all_passed and passed
+            status = "PASS" if passed else "FAIL"
+            print(f"{name:<16} | {str(img):<28} | {k:>2d} | {iters:>5d} | {len(configs):>7d} | {status:>6}")
+    finally:
+        for f in generated:
+            if f.exists():
+                f.unlink()
+
+    print()
+    return 0 if all_passed else 2
 
 
 def main() -> int:
@@ -137,6 +209,16 @@ def main() -> int:
         action="store_true",
         help="Keep generated output PNGs in data/output/",
     )
+    parser.add_argument(
+        "--stress",
+        action="store_true",
+        help="Run the edge-case stress test suite (odd dims, 1x1, empty clusters, K=1, K=8) before benchmarking (or alone with --stress-only)",
+    )
+    parser.add_argument(
+        "--stress-only",
+        action="store_true",
+        help="Run only the edge-case stress test suite and exit",
+    )
     args = parser.parse_args()
 
     if not args.binary.exists():
@@ -145,6 +227,15 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
+
+    out_dir = Path("data/output")
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    if args.stress or args.stress_only:
+        rc = run_stress_suite(args.binary, out_dir)
+        if rc != 0 or args.stress_only:
+            return rc
+
     if not args.image.exists():
         print(f"Error: input image not found at '{args.image}'.", file=sys.stderr)
         return 1
@@ -162,9 +253,6 @@ def main() -> int:
     if 1 in thread_list:
         thread_list.remove(1)
         thread_list.insert(0, 1)
-
-    out_dir = Path("data/output")
-    out_dir.mkdir(parents=True, exist_ok=True)
 
     sched_labels = [lbl for _, _, lbl in parsed_schedules]
     print(f"Benchmarking {args.binary}")
