@@ -7,7 +7,7 @@
 #include <mpi.h>
 #include "constants.h"
 #include "io.h"
-
+#include "kmeans_mpi.h"
 using namespace std;
 
 int main(int argc, char* argv[]) {
@@ -196,7 +196,108 @@ int main(int argc, char* argv[]) {
          << " pixels." << endl;
 
     // ---- Next steps (assign, update, reduce, gather, save) go here ----
+    // Step 12: Execute the parallel K-means algorithm
 
+    vector<int> localAssignments;
+
+    KMeansMPIResult res = kmeansLoopMPI(
+        local,
+        centroids,
+        k,
+        localAssignments
+    );
+
+
+    // Step 13: Display timing information
+
+    if (rank == 0) {
+
+        cout << "Iterations: " << res.iterations << endl;
+
+        cout << fixed << setprecision(6);
+
+        cout << "Compute time: "
+            << res.computeTime << " seconds" << endl;
+
+        cout << "Communication time: "
+            << res.commTime << " seconds" << endl;
+
+        cout << "TIME: "
+            << res.computeTime + res.commTime << endl;
+    }
+
+
+    // Step 14: Convert local cluster assignments into pixel intensities
+
+    vector<unsigned char> localSegmented(localAssignments.size());
+
+    for (size_t i = 0; i < localAssignments.size(); i++) {
+
+        int cluster = localAssignments[i];
+
+        localSegmented[i] = KMeansConfig::centroidToPixel(
+            centroids[cluster]
+        );
+    }
+
+
+    // Step 15: Gather segmented pixels from all processes
+
+    MPI_Gatherv(
+        localSegmented.data(),
+        counts[rank],
+        MPI_UNSIGNED_CHAR,
+
+        rank == 0 ? img.data() : nullptr,
+
+        counts.data(),
+        displs.data(),
+
+        MPI_UNSIGNED_CHAR,
+        0,
+        MPI_COMM_WORLD
+    );
+
+
+    // Step 16: Save the reconstructed image (Rank 0 only)
+
+    int save_ok = 1;
+
+    if (rank == 0) {
+
+        cout << "Saving segmented image..." << endl;
+
+        if (!img.save_img(outputPath)) {
+
+            cerr << "Error: Could not save output image." << endl;
+
+            save_ok = 0;
+        }
+        else {
+
+            cout << "\nSegmentation completed successfully!" << endl;
+
+            cout << "Output saved to: " << outputPath << endl;
+        }
+    }
+
+
+    // Step 17: Broadcast saving status
+
+    MPI_Bcast(
+        &save_ok,
+        1,
+        MPI_INT,
+        0,
+        MPI_COMM_WORLD
+    );
+
+
+    // Finish MPI
+
+    MPI_Finalize();
+
+    return save_ok ? 0 : 1;
     // Finish MPI
     MPI_Finalize();
 
