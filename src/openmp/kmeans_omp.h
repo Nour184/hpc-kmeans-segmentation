@@ -44,4 +44,17 @@ bool updateCentroids_omp(std::vector<double>& centroids,
                          const std::vector<double>& totalIntensity,
                          const std::vector<long long>& pixelCountPerCluster);
 
-// TODO: function for image reconstruction (mapping labels -> centroids -> output pixels)
+/*
+ * OpenMP Image Reconstruction Step (runs once after K-Means finishes):
+ * Replaces each pixel with the rounded intensity of its assigned cluster centroid.
+ *
+ * Inputs (read-only):
+ *   - labels        : Final cluster index (0 to K-1) for each pixel.
+ *   - centroids     : Final cluster center values (size = K).
+ *
+ * Outputs:
+ *   - output_pixels : Pre-allocated grayscale output buffer (size = labels.size()).
+ */
+void reconstructImage_omp(const std::vector<int>& labels,
+                          const std::vector<double>& centroids,
+                          unsigned char* output_pixels);

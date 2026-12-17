@@ -24,3 +24,21 @@ bool updateCentroids_omp(std::vector<double>& centroids,
 
     return hasMoved;
 }
+
+void reconstructImage_omp(const std::vector<int>& labels,
+                          const std::vector<double>& centroids,
+                          unsigned char* output_pixels)
+{
+    int k = static_cast<int>(centroids.size());
+    std::vector<unsigned char> palette(k);
+    for (int c = 0; c < k; c++) {
+        palette[c] = KMeansConfig::centroidToPixel(centroids[c]);
+    }
+
+    int num_pixels = static_cast<int>(labels.size());
+
+    #pragma omp parallel for schedule(static)
+    for (int i = 0; i < num_pixels; i++) {
+        output_pixels[i] = palette[labels[i]];
+    }
+}
