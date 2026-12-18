@@ -27,13 +27,14 @@ def find_executable(name):
     """Find a compiled executable in the build directory."""
 
     for directory in BUILD_DIRS:
-        executable = directory / f"{name}.exe"
+        for candidate in (f"{name}.exe", name):
+            executable = directory / candidate
 
-        if executable.exists():
-            return executable
+            if executable.is_file():
+                return executable
 
     raise FileNotFoundError(
-        f"Could not find {name}.exe. Build the project first."
+        f"Could not find {name}. Build the project first."
     )
 
 

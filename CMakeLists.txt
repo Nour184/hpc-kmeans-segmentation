@@ -60,6 +60,7 @@ find_package(MPI)
 if(MPI_CXX_FOUND)
     add_executable(kmeans_mpi
         src/mpi/main_mpi.cpp
+        src/mpi/kmeans.cpp
     )
     target_link_libraries(kmeans_mpi PRIVATE common_io MPI::MPI_CXX)
 else()

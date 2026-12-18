@@ -77,7 +77,7 @@ int main(int argc, char* argv[]) {
 
         cout << "Loading image..." << endl;
 
-        if (!img.load_img(inputPath)) {
+        if (!img.load_img(inputPath) || img.is_empty()) {
 
             cerr << "Error: Could not load image: "
                  << inputPath << endl;
@@ -190,12 +190,6 @@ int main(int argc, char* argv[]) {
         MPI_COMM_WORLD
     );
 
-    // Temporary diagnostic: confirm each rank received its pixels
-    cout << "Rank " << rank
-         << " received " << local.size()
-         << " pixels." << endl;
-
-    // ---- Next steps (assign, update, reduce, gather, save) go here ----
     // Step 12: Execute the parallel K-means algorithm
 
     vector<int> localAssignments;
@@ -298,8 +292,4 @@ int main(int argc, char* argv[]) {
     MPI_Finalize();
 
     return save_ok ? 0 : 1;
-    // Finish MPI
-    MPI_Finalize();
-
-    return 0;
 }
