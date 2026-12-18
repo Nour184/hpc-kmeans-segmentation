@@ -8,6 +8,7 @@
 #include "constants.h"
 #include "io.h"
 #include "kmeans_mpi.h"
+#include "auto_k.h"
 using namespace std;
 
 int main(int argc, char* argv[]) {
@@ -38,31 +39,34 @@ int main(int argc, char* argv[]) {
     string inputPath = argv[1];
     string outputPath = argv[2];
 
+    string kArg = argv[3];
+    bool automaticK = (kArg == "auto");
+
     int k = 0;
 
-    try {
-        string kArg = argv[3];
-        size_t pos = 0;
-        k = stoi(kArg, &pos);
+    if (!automaticK) {
+        try {
+            size_t pos = 0;
+            k = stoi(kArg, &pos);
 
-        if (pos != kArg.size() || k <= 0) {
-            throw invalid_argument("Invalid K");
+            if (pos != kArg.size() || k <= 0) {
+                throw invalid_argument("Invalid K");
+            }
         }
-    }
-    catch (...) {
+        catch (...) {
 
-        if (rank == 0) {
-            cerr << "Error: K must be a positive integer.\n";
+            if (rank == 0) {
+                cerr << "Error: K must be a positive integer or 'auto'.\n";
+            }
+
+            MPI_Finalize();
+            return 1;
         }
-
-        MPI_Finalize();
-        return 1;
     }
 
     if (rank == 0) {
         cout << "Input: " << inputPath << endl;
         cout << "Output: " << outputPath << endl;
-        cout << "K: " << k << endl;
         cout << "Processes: " << numProcs << endl;
     }
 
@@ -114,26 +118,27 @@ int main(int argc, char* argv[]) {
     }
 
     // Step 6: Broadcast image dimensions
-    MPI_Bcast(
-        &width,
-        1,
-        MPI_INT,
-        0,
-        MPI_COMM_WORLD
-    );
-
-    MPI_Bcast(
-        &height,
-        1,
-        MPI_INT,
-        0,
-        MPI_COMM_WORLD
-    );
+    MPI_Bcast(&width, 1, MPI_INT, 0, MPI_COMM_WORLD);
+    MPI_Bcast(&height, 1, MPI_INT, 0, MPI_COMM_WORLD);
 
     // Every process can now calculate the total pixels
     int n = width * height;
 
-    // Step 7: Initialize centroids on Rank 0,
+    // Step 7: Automatically select K on Rank 0 if requested
+    if (rank == 0 && automaticK) {
+        k = chooseOptimalK(img.getPixels());
+        cout << "Automatically selected K = " << k << endl;
+    }
+
+    // Broadcast the selected K to every process
+    MPI_Bcast(&k, 1, MPI_INT, 0, MPI_COMM_WORLD);
+
+    if (rank == 0) {
+        cout << "K: " << k << endl;
+        cout << "Processes: " << numProcs << endl;
+    }
+
+    // Step 8: Initialize centroids on Rank 0,
     // and prepare receiving storage on all other ranks
     vector<double> centroids;
 
@@ -144,7 +149,7 @@ int main(int argc, char* argv[]) {
         centroids.resize(k);
     }
 
-    // Step 8: Broadcast centroids to all processes
+    // Step 9: Broadcast centroids to all processes
     MPI_Bcast(
         centroids.data(),
         k,
@@ -153,7 +158,7 @@ int main(int argc, char* argv[]) {
         MPI_COMM_WORLD
     );
 
-    // Step 9: Calculate pixel distribution
+    // Step 10: Calculate pixel distribution
     vector<int> counts(numProcs);
     vector<int> displs(numProcs);
 
@@ -174,10 +179,10 @@ int main(int argc, char* argv[]) {
         offset += counts[r];
     }
 
-    // Step 10: Allocate local pixel buffer
+    // Step 11: Allocate local pixel buffer
     vector<unsigned char> local(counts[rank]);
 
-    // Step 11: Distribute pixels from Rank 0 to all processes
+    // Step 12: Distribute pixels from Rank 0 to all processes
     MPI_Scatterv(
         rank == 0 ? img.data() : nullptr,
         counts.data(),
@@ -190,7 +195,7 @@ int main(int argc, char* argv[]) {
         MPI_COMM_WORLD
     );
 
-    // Step 12: Execute the parallel K-means algorithm
+    // Step 13: Execute the parallel K-means algorithm
 
     vector<int> localAssignments;
 
@@ -219,7 +224,7 @@ int main(int argc, char* argv[]) {
         MPI_COMM_WORLD
     );
 
-    // Step 13: Display timing information
+    // Step 14: Display timing information
 
     if (rank == 0) {
 
@@ -237,7 +242,7 @@ int main(int argc, char* argv[]) {
     }
 
 
-    // Step 14: Convert local cluster assignments into pixel intensities
+    // Step 15: Convert local cluster assignments into pixel intensities
 
     vector<unsigned char> localSegmented(localAssignments.size());
 
@@ -251,7 +256,7 @@ int main(int argc, char* argv[]) {
     }
 
 
-    // Step 15: Gather segmented pixels from all processes
+    // Step 16: Gather segmented pixels from all processes
 
     MPI_Gatherv(
         localSegmented.data(),
@@ -269,7 +274,7 @@ int main(int argc, char* argv[]) {
     );
 
 
-    // Step 16: Save the reconstructed image (Rank 0 only)
+    // Step 17: Save the reconstructed image (Rank 0 only)
 
     int save_ok = 1;
 
@@ -292,7 +297,7 @@ int main(int argc, char* argv[]) {
     }
 
 
-    // Step 17: Broadcast saving status
+    // Step 18: Broadcast saving status
 
     MPI_Bcast(
         &save_ok,

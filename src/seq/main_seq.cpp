@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <cmath>
 #include <chrono>
+#include "auto_k.h"
 
 #include "constants.h"
 #include "../common/include/io.h"
@@ -25,26 +26,31 @@ int main(int argc, char* argv[]) {
     string inputPath = argv[1];
     string outputPath = argv[2];
 
+    string kArg = argv[3];
+    bool automaticK = (kArg == "auto");
+
     int k = 0;
 
-    try {
-        string kArg = argv[3];
-        size_t pos = 0;
+    if (!automaticK) {
+        try {
+            size_t pos = 0;
+            k = stoi(kArg, &pos);
 
-        k = stoi(kArg, &pos);
-
-        if (pos != kArg.size() || k <= 0) {
-            throw invalid_argument("Invalid K");
+            if (pos != kArg.size() || k <= 0) {
+                throw invalid_argument("Invalid K");
+            }
         }
-    }
-    catch (...) {
-        cerr << "Error: K must be a positive integer.\n";
-        return 1;
+        catch (...) {
+            cerr << "Error: K must be a positive integer or 'auto'.\n";
+            return 1;
+        }
     }
 
     cout << "Input: " << inputPath << endl;
     cout << "Output: " << outputPath << endl;
-    cout << "K: " << k << endl;
+    if (!automaticK) {
+        cout << "K: " << k << endl;
+    }
 
     // Step 3: Load the grayscale image
     grayScaleImg img;
@@ -67,6 +73,12 @@ int main(int argc, char* argv[]) {
     cout << "Width: " << img.getWidth() << endl;
     cout << "Height: " << img.getHeight() << endl;
     cout << "Total pixels: " << n << endl;
+
+    // Automatically determine K if requested
+    if (automaticK) {
+        k = chooseOptimalK(img.getPixels());
+        cout << "Automatically selected K = " << k << endl;
+    }
 
     const vector<unsigned char>& pixels = img.getPixels();
 

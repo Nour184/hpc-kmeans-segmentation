@@ -21,6 +21,8 @@ endforeach()
 # Shared I/O library (compiles stb_image once, shared by all 3 executables)
 add_library(common_io STATIC
     src/common/io.cpp
+    src/common/auto_k.cpp
+
 )
 
 target_include_directories(common_io
