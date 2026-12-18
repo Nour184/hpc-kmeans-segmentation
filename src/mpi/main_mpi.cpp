@@ -194,6 +194,10 @@ int main(int argc, char* argv[]) {
 
     vector<int> localAssignments;
 
+    MPI_Barrier(MPI_COMM_WORLD);
+
+    double startTime = MPI_Wtime();
+
     KMeansMPIResult res = kmeansLoopMPI(
         local,
         centroids,
@@ -201,6 +205,19 @@ int main(int argc, char* argv[]) {
         localAssignments
     );
 
+    double localElapsed = MPI_Wtime() - startTime;
+
+    double parallelElapsed = 0.0;
+
+    MPI_Reduce(
+        &localElapsed,
+        &parallelElapsed,
+        1,
+        MPI_DOUBLE,
+        MPI_MAX,
+        0,
+        MPI_COMM_WORLD
+    );
 
     // Step 13: Display timing information
 
@@ -216,8 +233,7 @@ int main(int argc, char* argv[]) {
         cout << "Communication time: "
             << res.commTime << " seconds" << endl;
 
-        cout << "TIME: "
-            << res.computeTime + res.commTime << endl;
+        cout << "TIME: " << parallelElapsed << endl;
     }
 
 
