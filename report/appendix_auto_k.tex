@@ -1,0 +1,72 @@
+% ==============================================================================
+% Modular Appendix A: Automatic K Selection (Histogram Silhouette Score)
+% Included from main.tex via \input{appendix_auto_k}.
+% To exclude this appendix, comment out \input{appendix_auto_k} at the end of main.tex.
+% ==============================================================================
+
+\clearpage
+\appendix
+\section{Automatic Cluster Count (\texorpdfstring{$K$}{K}) Selection}
+\label{app:auto_k}
+
+\subsection{256-Bin Histogram Silhouette Approach}
+
+Choosing the number of clusters $K$ manually is not always straightforward because simple high-contrast images need only $K=2$ segments, while detailed photographs often need $K=3$ or $K=4$. To support automatic selection (\texttt{K = auto} in Sequential and MPI), we implemented \texttt{chooseOptimalK()} in \texttt{src/common/auto\_k.cpp} using the \textbf{Silhouette Score}, which measures how close each pixel is to its own cluster compared to the nearest neighboring cluster (ranging from $-1$ to $+1$, where higher is better).
+
+Computing the Silhouette Score directly across millions of individual pixels would require comparing every pixel pair ($\mathcal{O}(N^2)$ work), which is far too slow for large images. However, an 8-bit grayscale image only has \textbf{256 possible intensity values} ($0$ to $255$), and all pixels with the same intensity belong to the same cluster. Our implementation takes advantage of this in three fast steps:
+\begin{enumerate}
+    \item \textbf{Build Intensity Histogram:} Count how many times each intensity ($0$--$255$) appears in a single pass over the image. If the image contains only one distinct intensity (such as \texttt{solid\_200x200.png}), immediately return $K = 1$.
+    \item \textbf{Test Candidate $K$ Values ($2$ to $10$):} For each candidate $K$, run 1D $K$-Means directly on the 256 histogram bins weighted by their pixel frequencies. Any candidate that produces an empty cluster is skipped.
+    \item \textbf{Pick Highest Silhouette Score:} Compute the frequency-weighted average Silhouette Score from the 256 bins and pick the $K$ with the highest score (ties prefer the smaller $K$). In MPI, Rank~0 selects $K$ once and shares it with all workers using \texttt{MPI\_Bcast} before scattering the pixels.
+\end{enumerate}
+
+\subsection{Experimental Results with \texttt{K = auto}}
+
+Table~\ref{tab:autok_results} confirms that Sequential and MPI ($P=4$) automatically pick the exact same cluster count $K$ across all seven test images in just a few milliseconds, and Figure~\ref{fig:autok_gallery} shows four resulting automatic segmentations.
+
+\begin{table}[!htb]
+\centering
+\caption{Automatic $K$ selection (\texttt{K = auto}) results across natural and synthetic test images (3-run mean).}
+\label{tab:autok_results}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+\textbf{Dataset} & \textbf{Dimensions} & \textbf{Selected $K$} & \textbf{MPI $K$} & \textbf{Silhouette Score} & \textbf{Seq (ms)} & \textbf{MPI $P=4$ (ms)} \\
+\midrule
+\texttt{TA\_provided.jpg}          & $600 \times 450$   & 2 & 2 & 0.6657 &   9.95 &  3.68 \\
+\texttt{Black\_Footed\_Albatross}  & $500 \times 340$   & 3 & 3 & 0.6224 &  18.32 &  6.86 \\
+\texttt{Laysan\_Albatross}         & $500 \times 333$   & 2 & 2 & 0.9024 &  18.54 &  6.58 \\
+\texttt{Vermilion\_Flycatcher}     & $500 \times 333$   & 4 & 4 & 0.5946 &  44.19 & 18.38 \\
+\texttt{large\_3000x2000.png}      & $3000 \times 2000$ & 2 & 2 & 0.6105 & 135.11 & 50.35 \\
+\texttt{solid\_200x200.png}        & $200 \times 200$   & 1 & 1 & N/A (uniform) & 0.61 & 0.42 \\
+\texttt{edge\_two\_intensities}    & $16 \times 16$     & 2 & 2 & 1.0000 &   0.01 &  0.46 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[!htb]
+    \centering
+    \begin{minipage}[t]{0.235\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=2.15cm,keepaspectratio]{assets/outputs/autok_seq_TA_provided.png}\\[1pt]
+        {\scriptsize (a) \texttt{TA\_provided} ($K=2$)}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.235\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=2.15cm,keepaspectratio]{assets/outputs/autok_seq_Black_Footed_Albatross_0031_100.png}\\[1pt]
+        {\scriptsize (b) \texttt{Black-Footed} ($K=3$)}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.235\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=2.15cm,keepaspectratio]{assets/outputs/autok_seq_Laysan_Albatross_0053_543.png}\\[1pt]
+        {\scriptsize (c) \texttt{Laysan} ($K=2$)}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.235\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=2.15cm,keepaspectratio]{assets/outputs/autok_seq_Vermilion_Flycatcher_0005_42478.png}\\[1pt]
+        {\scriptsize (d) \texttt{Flycatcher} ($K=4$)}
+    \end{minipage}
+    \caption{Segmented outputs generated automatically using \texttt{K = auto} without manual parameter tuning.}
+    \label{fig:autok_gallery}
+\end{figure}

@@ -1,0 +1,563 @@
+% ==============================================================================
+% High-Performance Computing Project Report
+% Parallel 1D K-Means Grayscale Image Segmentation (Sequential, OpenMP, MPI)
+% Self-contained for local pdflatex / xelatex compilation and Overleaf upload.
+% ==============================================================================
+\documentclass[11pt,a4paper]{article}
+
+% --- Core Geometry & Encoding ---
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=0.86in,headheight=22.5pt]{geometry}
+
+% --- Typography: Palatino + Latin Modern Mono ---
+\IfFileExists{mathpazo.sty}{
+    \usepackage[sc]{mathpazo}
+    \linespread{1.02}
+}{
+    \usepackage{lmodern}
+}
+\IfFileExists{lmodern.sty}{
+    \renewcommand{\ttdefault}{lmtt}
+    \renewcommand{\sfdefault}{lmss}
+}{}
+\IfFileExists{microtype.sty}{\usepackage{microtype}}{}
+
+% --- Math, Tables & Graphics ---
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{float}
+
+% --- Color Palette (Charcoal, Deep Burgundy, Muted Forest, Warm Slate — No Blue) ---
+\usepackage{xcolor}
+\definecolor{Charcoal}{HTML}{222222}
+\definecolor{Burgundy}{HTML}{7A1C1C}
+\definecolor{MutedForest}{HTML}{2D5A4C}
+\definecolor{WarmSlate}{HTML}{6E6E6E}
+\definecolor{RuleGray}{HTML}{C8C4BC}
+\definecolor{PanelTint}{HTML}{F7F6F2}
+
+\color{Charcoal}
+
+% --- Section Headings, Captions & Running Headers ---
+\IfFileExists{titlesec.sty}{
+    \usepackage{titlesec}
+    \titlespacing*{\section}{0pt}{1.35ex plus 0.4ex minus 0.2ex}{0.75ex}
+    \titlespacing*{\subsection}{0pt}{1.1ex plus 0.3ex minus 0.2ex}{0.45ex}
+    \titleformat{\section}
+        {\Large\bfseries\color{Burgundy}}
+        {\thesection}{0.7em}{}[\vspace{2pt}{\color{RuleGray}\titlerule[0.6pt]}]
+    \titleformat{\subsection}
+        {\large\bfseries\color{Charcoal}}
+        {\thesubsection}{0.6em}{}
+}{}
+
+\IfFileExists{caption.sty}{
+    \usepackage[font=small,labelfont={bf,color=Burgundy},textfont={color=Charcoal},skip=5pt]{caption}
+}{}
+
+\IfFileExists{fancyhdr.sty}{
+    \usepackage{fancyhdr}
+    \pagestyle{fancy}
+    \fancyhf{}
+    \fancyhead[L]{\small\scshape\color{WarmSlate}Parallel 1D K-Means Grayscale Image Segmentation}
+    \fancyhead[R]{\small\scshape\color{WarmSlate}HPC Project Report}
+    \fancyfoot[C]{\small\color{WarmSlate}\thepage}
+    \renewcommand{\headrulewidth}{0.4pt}
+    \renewcommand{\headrule}{\hbox to\headwidth{\color{RuleGray}\leaders\hrule height \headrulewidth\hfill}}
+}{}
+
+% --- Code Listings ---
+\IfFileExists{listings.sty}{
+    \usepackage{listings}
+    \lstset{
+        basicstyle=\ttfamily\footnotesize\color{Charcoal},
+        backgroundcolor=\color{PanelTint},
+        keywordstyle=\bfseries\color{Burgundy},
+        commentstyle=\itshape\color{WarmSlate},
+        stringstyle=\color{MutedForest},
+        frame=single,
+        rulecolor=\color{RuleGray},
+        framesep=4pt,
+        breaklines=true,
+        columns=fullflexible,
+        showstringspaces=false
+    }
+}{}
+
+% --- Hyperlinks (Burgundy & Muted Forest — Zero Blue) ---
+\usepackage[hypertexnames=false]{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=Burgundy,
+    citecolor=MutedForest,
+    urlcolor=Burgundy,
+    pdftitle={Parallel 1D K-Means Grayscale Image Segmentation: HPC Project Report},
+    pdfauthor={HPC Project Team}
+}
+
+\setlength{\parskip}{0.28em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% ==============================================================================
+% COVER PAGE
+% ==============================================================================
+\begin{titlepage}
+    \thispagestyle{empty}
+    \centering
+    \vspace*{0.4cm}
+
+    % University Logo Placeholder with Automatic Asset Detection
+    \IfFileExists{assets/uni_logo.png}{%
+        \includegraphics[height=2.3cm]{assets/uni_logo.png}\\[0.45cm]
+    }{%
+        \fcolorbox{RuleGray}{PanelTint}{%
+            \parbox[c][1.85cm][c]{5.5cm}{%
+                \centering
+                {\small\scshape\color{WarmSlate}University Crest Placeholder}\\[2pt]
+                {\scriptsize\ttfamily\color{WarmSlate}(Place assets/uni\_logo.png)}
+            }%
+        }\\[0.45cm]
+    }
+
+    {\large\scshape\color{WarmSlate}Faculty of Engineering}\\[0.15cm]
+    {\normalsize\scshape\color{WarmSlate}Department of Computer Engineering $\cdot$ High-Performance Computing (Fall 2026)}\\[0.75cm]
+
+    {\color{Burgundy}\rule{\textwidth}{1.4pt}}\\[0.42cm]
+    {\LARGE\bfseries\color{Charcoal} Parallel 1D $K$-Means Grayscale Image Segmentation}\\[0.25cm]
+    {\large\itshape\color{WarmSlate} Sequential, OpenMP, and MPI Implementations \& Performance Comparison}\\[0.38cm]
+    {\color{Burgundy}\rule{\textwidth}{0.7pt}}\\[0.75cm]
+
+    % Concise Plain-English Summary Box (spanning full \textwidth)
+    \fcolorbox{RuleGray}{PanelTint}{%
+        \parbox{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}{%
+            \vspace{5pt}
+            {\normalsize\bfseries\color{Burgundy} Summary.}\;
+            {\normalsize This project implements and compares 1D $K$-Means grayscale image segmentation in C++17 across three execution models: a single-threaded \textbf{Sequential} baseline, a shared-memory \textbf{OpenMP} version, and a distributed-memory \textbf{MPI} version. All three implementations support dynamic image resolutions and dynamic thread or process counts while following a shared initialization and convergence contract so their output images match pixel-for-pixel.}
+            \vspace{5pt}
+        }%
+    }\\[0.95cm]
+
+    % Full-Width 2-Column Team Members Table
+    {\large\bfseries\color{Burgundy} TEAM MEMBERS}\\[0.32cm]
+    {\large
+    \renewcommand{\arraystretch}{1.48}
+    \begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}X >{\raggedleft\arraybackslash}p{4.2cm} @{}}
+        \toprule
+        \textbf{Team Member} & \textbf{Student ID} \\
+        \midrule
+        Nour Mamdouh       & \texttt{24P0184} \\
+        Tarek Mohamed Atef & \texttt{2300245} \\
+        Maryam Hamdy       & \texttt{23P0260} \\
+        Rana Tarek Ahmed   & \texttt{23P0264} \\
+        Mai Hamed          & \texttt{23P0261} \\
+        \bottomrule
+    \end{tabularx}
+    \renewcommand{\arraystretch}{1.0}
+    }
+
+    \vfill
+    {\color{RuleGray}\rule{0.55\textwidth}{0.5pt}}\\[0.22cm]
+    {\small\color{WarmSlate}\textbf{Build \& Toolchain:} C++17 $\cdot$ CMake / Ninja $\cdot$ MinGW-w64 GCC 14.1 (\texttt{-O3}) $\cdot$ OpenMP $\cdot$ Microsoft MPI v10}\\[0.1cm]
+    {\small\color{Charcoal}\textbf{Submission Date:} December 19, 2026}
+\end{titlepage}
+
+\setcounter{page}{1}
+
+% ==============================================================================
+% SECTION 1: INTRODUCTION & PROJECT OVERVIEW
+% ==============================================================================
+\section{Introduction and Project Overview}
+\label{sec:intro}
+
+Image segmentation groups pixels with similar brightness into a small number of distinct regions, simplifying an image for tasks such as object detection, medical scan analysis, and document thresholding. In this project, we apply \textbf{1D $K$-Means clustering} to 8-bit grayscale images (where each pixel intensity ranges from $0$ to $255$) and compare a single-threaded \textbf{Sequential} baseline against two parallel C++17 implementations: shared-memory \textbf{OpenMP} and distributed-memory \textbf{MPI}.
+
+\subsection{The 1D \texorpdfstring{$K$}{K}-Means Algorithm}
+
+Given an input image of $N = \text{width} \times \text{height}$ grayscale pixels and a desired number of clusters $K$, our clustering pipeline proceeds in three straightforward steps:
+\begin{enumerate}
+    \item \textbf{Assign Pixels to Nearest Centroid:} For every pixel $x_i$, compute the 1D absolute intensity distance $|x_i - c_j|$ to each cluster centroid $c_j$ ($j = 0, \dots, K-1$) and assign the pixel to the closest centroid (ties go to the smaller cluster index). While assigning pixels, accumulate each cluster's total intensity sum and pixel count.
+    \item \textbf{Update Centroids:} Recompute each cluster's centroid as the mean intensity of its assigned pixels ($\text{sum}_j / \text{count}_j$). If a cluster receives $0$ pixels, its previous centroid value is kept unchanged to prevent division by zero.
+    \item \textbf{Check Convergence \& Reconstruct Image:} Repeat Steps 1 and 2 until every centroid shifts by less than $\varepsilon = 10^{-4}$ between iterations, or until $100$ iterations are reached. Finally, replace each pixel with its assigned cluster's rounded grayscale centroid value in $[0, 255]$.
+\end{enumerate}
+
+\subsection{Shared Rules for Identical Outputs and Fair Benchmarks}
+
+To ensure that Sequential, OpenMP, and MPI always produce pixel-identical segmented PNGs and can be timed fairly against each other, all three programs share \texttt{KMeansConfig} (defined in \texttt{constants.h}):
+\begin{itemize}
+    \item \textbf{Deterministic Midpoint Initialization:} Instead of random starting centroids (\texttt{rand()}), which could converge to different local results across runs, starting centroids are spaced evenly across $[0, 255]$:
+    \begin{equation}
+        c_j^{(0)} = (j + 0.5) \times \frac{255.0}{K}, \qquad j = 0, 1, \dots, K-1.
+    \end{equation}
+    \item \textbf{Overflow Prevention \& Exact Consistency:} Cluster intensity sums are stored in \texttt{double} and pixel counts in 64-bit \texttt{long long}. This prevents 32-bit integer overflow on multi-megapixel images and keeps Sequential, OpenMP, and MPI centroid updates identical at every iteration.
+    \item \textbf{Dynamic Sizes \& Computation-Only Timing:} Image dimensions, thread counts, and MPI process counts are read dynamically at runtime (never hardcoded). Execution timers measure \textbf{only} the in-memory $K$-Means computation (plus MPI communication inside the loop), excluding disk load and save I/O.
+\end{itemize}
+
+% ==============================================================================
+% SECTION 2: SYSTEM ARCHITECTURE & IMPLEMENTATIONS
+% ==============================================================================
+\section{System Architecture and Implementations}
+\label{sec:impl}
+
+The project is built with CMake into a shared static I/O library (\texttt{common\_io}) and four executables placed in \texttt{build/}. The \texttt{grayScaleImg} class (\texttt{src/common/io.cpp}) wraps \texttt{stb\_image.h} and \texttt{stb\_image\_write.h} to load color or grayscale images directly into a 1-channel buffer (\texttt{STBI\_grey}) and write lossless 1-channel PNG files. For interactive demos, the \texttt{kmeans\_launcher} utility (\texttt{main\_launcher.cpp}) provides a cross-platform console menu that prompts for the engine, image paths, $K$, worker count, and OpenMP schedule before running the matching CLI command (Figure~\ref{fig:term_launcher}).
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.78\textwidth]{assets/terminal/terminal_launcher.png}
+    \caption{Interactive CLI launcher (\texttt{kmeans\_launcher.exe}) running OpenMP ($K=3$, $T=4$, \texttt{static}) on \texttt{TA\_provided.jpg}.}
+    \label{fig:term_launcher}
+\end{figure}
+
+\subsection{Sequential Baseline (\texttt{kmeans\_seq})}
+
+Implemented in \texttt{src/seq/main\_seq.cpp}, the sequential program serves as our correctness and speedup reference. After loading the image into memory, it starts \texttt{steady\_clock} (\texttt{std::chrono}), runs the iterative assignment and centroid-update loops on a single CPU thread, performs a final assignment pass with the converged centroids, stops the timer, maps labels to rounded pixel values, and saves the output PNG. It also accepts \texttt{auto} in place of \texttt{K} to select $K$ automatically (Appendix~\ref{app:auto_k}), as shown in Figure~\ref{fig:term_seq}.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.80\textwidth]{assets/terminal/terminal_seq.png}
+    \caption{Real CLI run of \texttt{kmeans\_seq.exe} with fixed $K=3$ on \texttt{TA\_provided.jpg} and \texttt{auto} mode on \texttt{Black\_Footed\_Albatross}.}
+    \label{fig:term_seq}
+\end{figure}
+
+\subsection{OpenMP Shared-Memory Implementation (\texttt{kmeans\_omp})}
+
+The OpenMP version (\texttt{src/openmp/main\_omp.cpp}, \texttt{assign\_omp.cpp}, and \texttt{update\_omp.cpp}) parallelizes pixel processing across $T$ threads sharing the same image buffer in memory:
+\begin{itemize}
+    \item \textbf{Thread-Private Accumulation \& Single \texttt{critical} Merge:} If multiple threads updated shared \texttt{totalIntensity[K]} and \texttt{pixelCountPerCluster[K]} arrays directly on every pixel, race conditions would corrupt the sums—and putting a lock inside the pixel loop would serialize execution. Instead, inside \texttt{\#pragma omp parallel}, each thread creates its own private \texttt{intensity\_pThread(k)} and \texttt{pixels\_pThread(k)} arrays, processes its share of pixels lock-free using \texttt{\#pragma omp for schedule(runtime) nowait}, and merges its $K$ partial totals once at the end of the iteration via a tiny \texttt{\#pragma omp critical} block.
+    \item \textbf{Centroid Update \& Parallel Reconstruction:} \texttt{updateCentroids\_omp} updates non-empty centroids and checks whether any centroid moved by $\ge 10^{-4}$. Once clustering converges, \texttt{reconstructImage\_omp} precomputes a $K$-entry \texttt{palette} of rounded byte intensities and writes the output buffer in parallel with an OpenMP \texttt{parallel for} (\texttt{schedule(runtime)}) loop.
+    \item \textbf{Runtime Loop Schedules:} Passing \texttt{static}, \texttt{dynamic}, or \texttt{guided} (plus optional \texttt{chunk\_size}) on the command line configures OpenMP's runtime scheduler via \texttt{omp\_set\_schedule()} without recompiling.
+\end{itemize}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.80\textwidth]{assets/terminal/terminal_omp.png}
+    \caption{CLI execution of \texttt{kmeans\_omp.exe} ($6\text{M}$ pixels, $K=5$, $T=4$) and our automated OpenMP edge-case stress suite (\texttt{scripts/benchmark\_omp.py --stress-only}).}
+    \label{fig:term_omp}
+\end{figure}
+
+\subsection{MPI Distributed-Memory Implementation (\texttt{kmeans\_mpi})}
+
+The MPI version (\texttt{src/mpi/main\_mpi.cpp} and \texttt{kmeans.cpp}) splits the image across $P$ separate processes communicating over \texttt{MPI\_COMM\_WORLD}:
+\begin{itemize}
+    \item \textbf{Rank-0 Image I/O \& Broadcasts:} Only Rank~0 loads the input image from disk (preventing $P$ processes from reading the same file) and broadcasts a \texttt{load\_ok} flag, image dimensions, $K$, and the initial centroids via \texttt{MPI\_Bcast}. If loading fails, all ranks exit cleanly through \texttt{MPI\_Finalize()}.
+    \item \textbf{Uneven Pixel Distribution (\texttt{MPI\_Scatterv} / \texttt{MPI\_Gatherv}):} Total pixels $N$ are rarely divisible evenly by $P$. Every rank computes \texttt{counts[r] = N/P + (r < N\%P ? 1 : 0)} and starting displacements \texttt{displs[r]}, distributing any remainder one pixel per rank so workloads differ by at most 1 pixel. \texttt{MPI\_Scatterv} sends each rank its local slice before timing starts, and \texttt{MPI\_Gatherv} collects the final segmented pixels back onto Rank~0 for saving.
+    \item \textbf{Fused \texttt{2*K} \texttt{MPI\_Allreduce} \& Synchronized Timing:} In each iteration of \texttt{kmeansLoopMPI}, each rank assigns its local pixels and packs its $K$ local sums and $K$ local counts into a single \texttt{partial[2*K]} buffer. A single collective \texttt{MPI\_Allreduce} call (reducing \texttt{2 * k} \texttt{MPI\_DOUBLE} values with \texttt{MPI\_SUM}) combines both sums and counts and distributes the global totals back to every rank in one step, cutting message startup overhead in half. Timing starts after \texttt{MPI\_Barrier} and uses \texttt{MPI\_Reduce(..., MPI\_MAX)} so the reported runtime reflects the slowest rank, while separately recording compute vs.\ communication time (Figure~\ref{fig:term_mpi}).
+\end{itemize}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.80\textwidth]{assets/terminal/terminal_mpi.png}
+    \caption{CLI execution of \texttt{mpiexec -n 4 kmeans\_mpi.exe} on $6\text{M}$ pixels and automated pixel-by-pixel verification (\texttt{tests/verify.py}) against Sequential across $P \in \{1, 2, 4\}$.}
+    \label{fig:term_mpi}
+\end{figure}
+
+% ==============================================================================
+% SECTION 3: VERIFICATION & VISUAL RESULTS
+% ==============================================================================
+\section{Verification and Visual Results}
+\label{sec:verify}
+
+We verified parallel correctness with \texttt{tests/verify.py} (pixel-by-pixel check) and the \texttt{--stress} suite in \texttt{benchmark\_omp.py} (byte-for-byte PNG comparison across prime dimensions, $1\times 1$ minimal images, uniform images causing empty clusters, and uneven $N \bmod P$ sizes). As summarized in Table~\ref{tab:verification}, Sequential, OpenMP, and MPI produce \textbf{100\% identical output images} on every test case. Figures~\ref{fig:vis_gallery} and~\ref{fig:vis_large_edge} show visual input/output comparisons across different images and cluster counts.
+
+\begin{table}[htbp]
+\centering
+\caption{Correctness verification across regular and edge-case test images (Sequential vs.\ OpenMP $T=4$ vs.\ MPI $P=4$).}
+\label{tab:verification}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrll@{}}
+\toprule
+\textbf{Dataset / Case} & \textbf{Dimensions} & \textbf{Pixels $N$} & \textbf{$K$} & \textbf{Final Centroids (Gray)} & \textbf{Verification Result} \\
+\midrule
+\texttt{TA\_provided} ($K=3$)   & $600 \times 450$   &   270,000 & 3 & \texttt{[58, 112, 205]}            & Byte-Identical (\textbf{PASS}) \\
+\texttt{TA\_provided} ($K=5$)   & $600 \times 450$   &   270,000 & 5 & \texttt{[43, 81, 116, 167, 223]}   & Byte-Identical (\textbf{PASS}) \\
+\texttt{Laysan\_Albatross}      & $500 \times 333$   &   166,500 & 4 & \texttt{[27, 121, 134, 221]}       & Byte-Identical (\textbf{PASS}) \\
+\texttt{large\_3000x2000}       & $3000 \times 2000$ & 6,000,000 & 4 & \texttt{[46, 100, 155, 209]}       & Byte-Identical (\textbf{PASS}) \\
+\texttt{odd\_101x73} (Prime)    & $101 \times 73$    &     7,373 & 4 & \texttt{[32, 96, 160, 223]}        & Byte-Identical (\textbf{PASS}) \\
+\texttt{solid\_200x200} (Empty) & $200 \times 200$   &    40,000 & 5 & \texttt{[128]} (4 empty guarded)   & Byte-Identical (\textbf{PASS}) \\
+\texttt{edge\_uneven} ($N\%P$)  & $7 \times 5$       &        35 & 3 & \texttt{[45, 124, 199]}            & Byte-Identical (\textbf{PASS}) \\
+\texttt{tiny\_1x1} ($N < P$)    & $1 \times 1$       &         1 & 3 & \texttt{[137]} (3 empty ranks OK)  & Byte-Identical (\textbf{PASS}) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    % Row 1: TA_provided K=3
+    \begin{minipage}[t]{0.19\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/ta_k3_input_orig.png}\\[1pt]
+        {\scriptsize Original RGB}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.19\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/ta_k3_input_gray.png}\\[1pt]
+        {\scriptsize Grayscale Input}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.19\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/ta_k3_seq.png}\\[1pt]
+        {\scriptsize Sequential ($K=3$)}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.19\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/ta_k3_omp_t4.png}\\[1pt]
+        {\scriptsize OpenMP $T=4$ ($K=3$)}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.19\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/ta_k3_mpi_p4.png}\\[1pt]
+        {\scriptsize MPI $P=4$ ($K=3$)}
+    \end{minipage}\\[5pt]
+
+    % Row 2: TA_provided K=5
+    \begin{minipage}[t]{0.19\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/ta_k5_input_orig.png}\\[1pt]
+        {\scriptsize Original RGB}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.19\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/ta_k5_input_gray.png}\\[1pt]
+        {\scriptsize Grayscale Input}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.19\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/ta_k5_seq.png}\\[1pt]
+        {\scriptsize Sequential ($K=5$)}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.19\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/ta_k5_omp_t4.png}\\[1pt]
+        {\scriptsize OpenMP $T=4$ ($K=5$)}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.19\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/ta_k5_mpi_p4.png}\\[1pt]
+        {\scriptsize MPI $P=4$ ($K=5$)}
+    \end{minipage}\\[5pt]
+
+    % Row 3: Albatross K=4
+    \begin{minipage}[t]{0.19\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/albatross_input_orig.png}\\[1pt]
+        {\scriptsize Albatross RGB}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.19\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/albatross_input_gray.png}\\[1pt]
+        {\scriptsize Grayscale Input}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.19\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/albatross_seq.png}\\[1pt]
+        {\scriptsize Sequential ($K=4$)}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.19\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/albatross_omp_t4.png}\\[1pt]
+        {\scriptsize OpenMP $T=4$ ($K=4$)}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.19\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/albatross_mpi_p4.png}\\[1pt]
+        {\scriptsize MPI $P=4$ ($K=4$)}
+    \end{minipage}
+    \caption{Segmentation results on \texttt{TA\_provided.jpg} ($K=3$ top, $K=5$ middle) and \texttt{Laysan\_Albatross} ($K=4$ bottom). Outputs are pixel-identical across Sequential, OpenMP, and MPI.}
+    \label{fig:vis_gallery}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \begin{minipage}[t]{0.235\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/large_3000x2000_input_gray.png}\\[1pt]
+        {\scriptsize (a) \texttt{large\_3000x2000} Input}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.235\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/large_3000x2000_seq.png}\\[1pt]
+        {\scriptsize (b) Sequential ($K=4$)}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.235\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/large_3000x2000_omp_t4.png}\\[1pt]
+        {\scriptsize (c) OpenMP $T=4$}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.235\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{assets/outputs/large_3000x2000_mpi_p4.png}\\[1pt]
+        {\scriptsize (d) MPI $P=4$}
+    \end{minipage}
+    \caption{High-resolution $3000 \times 2000$ ($6\text{M}$ pixels) benchmark image and matching 4-cluster outputs.}
+    \label{fig:vis_large_edge}
+\end{figure}
+
+% ==============================================================================
+% SECTION 4: PERFORMANCE COMPARISON
+% ==============================================================================
+\section{Performance Comparison}
+\label{sec:perf}
+
+\textbf{Hardware \& Methodology.} All benchmarks were run on an Intel\textsuperscript{\textregistered} Core\texttrademark\ i7-10510U laptop processor (\textbf{4 physical cores / 8 logical threads} at 1.80\,GHz base) on Windows, compiled in Release mode (\texttt{MinGW-w64 GCC 14.1.0 -O3 -DNDEBUG}) with GNU OpenMP and Microsoft MPI v10. Timings exclude disk I/O and report the mean of 3 measured runs (after warmup). Parallel speedup is measured relative to the sequential baseline as:
+\begin{equation}
+    S = \frac{T_{\text{seq}}}{T_{\text{par}}}.
+\end{equation}
+
+\subsection{Strong Scaling Across Thread and Process Counts}
+
+Table~\ref{tab:strong_scaling} and Figure~\ref{fig:strong_large} compare Sequential, OpenMP (\texttt{static}), and MPI across $W \in \{1, 2, 4, 8\}$ workers on the standard \texttt{TA\_provided.jpg} image ($270\text{K}$ pixels, $K=3$ and $K=5$) and the large $3000 \times 2000$ image ($6.0\text{M}$ pixels, $K=5$, 8 iterations).
+
+\begin{table}[!htbp]
+\centering
+\caption{Strong scaling execution time and speedup across worker counts $W \in \{1, 2, 4, 8\}$ (mean of 3 runs).}
+\label{tab:strong_scaling}
+\small
+\renewcommand{\arraystretch}{0.94}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+\textbf{Dataset} & \textbf{Engine} & \textbf{Workers ($W$)} & \textbf{Mean Time (ms)} & \textbf{Speedup vs.\ Seq} \\
+\midrule
+\texttt{TA\_provided.jpg}          & Sequential      & 1 & 14.00 & 1.00$\times$ \\
+($600\times 450 = 270\text{K}$ px, & OpenMP (static) & 1 &  7.67 & 1.83$\times$ \\
+$K=3$, 6 iterations)               & OpenMP (static) & 2 & 12.33 & 1.14$\times$ \\
+                                   & OpenMP (static) & 4 &  9.00 & 1.56$\times$ \\
+                                   & OpenMP (static) & 8 &  6.00 & 2.33$\times$ \\
+                                   & MPI             & 1 &  9.78 & 1.43$\times$ \\
+                                   & MPI             & 2 &  4.44 & 3.15$\times$ \\
+                                   & MPI             & 4 &  4.12 & \textbf{3.39$\times$} \\
+                                   & MPI             & 8 &  7.54 & 1.86$\times$ \\
+\midrule
+\texttt{TA\_provided.jpg}          & Sequential      & 1 & 12.26 & 1.00$\times$ \\
+($600\times 450 = 270\text{K}$ px, & OpenMP (static) & 1 & 12.33 & 0.99$\times$ \\
+$K=5$, 7 iterations)               & OpenMP (static) & 2 & 11.33 & 1.08$\times$ \\
+                                   & OpenMP (static) & 4 & 11.00 & 1.11$\times$ \\
+                                   & OpenMP (static) & 8 &  8.00 & 1.53$\times$ \\
+                                   & MPI             & 1 & 18.40 & 0.67$\times$ \\
+                                   & MPI             & 2 &  9.46 & 1.30$\times$ \\
+                                   & MPI             & 4 &  5.30 & \textbf{2.31$\times$} \\
+                                   & MPI             & 8 & 14.29 & 0.86$\times$ \\
+\midrule
+\texttt{large\_3000x2000.png}      & Sequential      & 1 & 296.94 & 1.00$\times$ \\
+($3000\times 2000 = 6.0\text{M}$ px, & OpenMP (static) & 1 & 322.00 & 0.92$\times$ \\
+$K=5$, 8 iterations)               & OpenMP (static) & 2 & 158.00 & 1.88$\times$ \\
+                                   & OpenMP (static) & 4 & 158.33 & 1.88$\times$ \\
+                                   & OpenMP (static) & 8 & 183.67 & 1.62$\times$ \\
+                                   & MPI             & 1 & 300.10 & 0.99$\times$ \\
+                                   & MPI             & 2 & 154.15 & 1.93$\times$ \\
+                                   & MPI             & 4 & 144.35 & 2.06$\times$ \\
+                                   & MPI             & 8 & 133.73 & \textbf{2.22$\times$} \\
+\bottomrule
+\end{tabular}
+\renewcommand{\arraystretch}{1.0}
+\end{table}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.76\textwidth]{assets/charts/strong_scaling_large.png}
+    \vspace{-4pt}
+    \caption{Strong scaling on \texttt{large\_3000x2000.png} ($6\text{M}$ pixels, $K=5$): (a)~mean clustering time and (b)~speedup relative to Sequential.}
+    \label{fig:strong_large}
+    \vspace{-5pt}
+\end{figure}
+
+Three clear trends explain these results:
+\begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Scaling up to 4 Physical Cores:} On the $6\text{M}$-pixel image, moving from $1$ to $2$ workers cuts runtime nearly in half for both OpenMP ($322.0 \to 158.0\,\text{ms}$) and MPI ($300.1 \to 154.2\,\text{ms}$), and 4 workers improve MPI further to $144.35\,\text{ms}$ ($2.06\times$). Because each pixel only does a few subtractions, scanning millions of pixels quickly becomes limited by shared main-memory bandwidth rather than raw CPU arithmetic.
+    \item \textbf{Parallel Overhead on Smaller Images:} On \texttt{TA\_provided.jpg} ($270\text{K}$ pixels), the entire sequential run finishes in $\sim 12$--$14\,\text{ms}$. Re-entering OpenMP thread teams and allocating local vectors every iteration limits OpenMP speedup on this small workload, whereas MPI allocates each rank's small local slice once outside the loop and reaches $3.39\times$ ($K=3$) and $2.31\times$ ($K=5$) at $P=4$. (Note that OpenMP at $T=1$ beats Sequential on $K=3$ because \texttt{reconstructImage\_omp} uses a direct palette array lookup instead of a final distance pass.)
+    \item \textbf{4 Physical Cores vs.\ 8 Logical Threads:} Because the CPU only has 4 physical cores, running $W=8$ places two threads or processes on each core (Hyper-Threading). On the small $270\text{K}$-pixel image, $P=8$ MPI slows down noticeably ($4.12 \to 7.54\,\text{ms}$ for $K=3$) due to process context-switching overhead, whereas on the $6\text{M}$-pixel image $P=8$ MPI reaches $133.73\,\text{ms}$ ($2.22\times$).
+\end{itemize}
+
+\subsection{Image Size (Resolution) Scaling}
+
+To test dynamic input dimensions across a wide range of workloads, Table~\ref{tab:res_scaling} and Figure~\ref{fig:res_scaling} compare Sequential, OpenMP ($T=4$), and MPI ($P=4$) from $512 \times 512$ ($262\text{K}$ pixels) up to $3000 \times 2000$ ($6.0\text{M}$ pixels) at $K=5$.
+
+\begin{table}[htbp]
+\centering
+\caption{Execution time and 4-worker speedup across increasing image resolutions ($K=5$, mean of 3 runs).}
+\label{tab:res_scaling}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+\textbf{Resolution} & \textbf{Pixels $N$} & \textbf{Iters} & \textbf{Seq (ms)} & \textbf{OMP $T=4$ (ms)} & \textbf{MPI $P=4$ (ms)} & \textbf{OMP Speedup} & \textbf{MPI Speedup} \\
+\midrule
+$512 \times 512$   &   262,144 & 2 &   4.63 &   1.33 &   3.22 & 3.47$\times$ & 1.44$\times$ \\
+$1024 \times 1024$ & 1,048,576 & 2 &  25.28 &  11.67 &  10.99 & 2.17$\times$ & 2.30$\times$ \\
+$1536 \times 1536$ & 2,359,296 & 2 &  68.34 &  38.00 &  17.09 & 1.80$\times$ & \textbf{4.00$\times$} \\
+$2048 \times 2048$ & 4,194,304 & 2 &  89.39 &  23.00 &  36.85 & \textbf{3.89$\times$} & 2.43$\times$ \\
+$3000 \times 2000$ & 6,000,000 & 8 & 296.94 & 158.33 & 144.35 & 1.88$\times$ & 2.06$\times$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.76\textwidth]{assets/charts/resolution_scaling.png}
+    \vspace{-4pt}
+    \caption{Image size scaling ($K=5$): (a)~log-log runtime growth with pixel count $N$, and (b)~4-worker speedup across image resolutions.}
+    \label{fig:res_scaling}
+    \vspace{-5pt}
+\end{figure}
+
+On small $512 \times 512$ runs ($4.63\,\text{ms}$ sequential), OpenMP's lightweight threads achieve $3.47\times$ ($1.33\,\text{ms}$), whereas MPI communication overhead limits MPI to $1.44\times$. Once image size reaches $1\text{M}$--$4.2\text{M}$ pixels ($1024^2$ to $2048^2$), computation easily outweighs synchronization overhead, pushing MPI up to $4.00\times$ at $1536^2$ and OpenMP up to $3.89\times$ at $2048^2$.
+
+\subsection{OpenMP Scheduling and MPI Communication Overhead}
+
+\textbf{OpenMP Scheduling Takeaway.} Because every pixel performs the exact same $K$ distance comparisons, workload per pixel is uniform. Comparing OpenMP schedules (\texttt{static}, \texttt{guided}, \texttt{dynamic(1024)}, and default \texttt{dynamic(1)}) showed that \texttt{static}, \texttt{guided}, and coarse-chunked \texttt{dynamic(1024)} all perform competitively ($\sim 10$--$17\,\text{ms}$ at $T=4$ on \texttt{TA\_provided.jpg}), whereas unchunked \texttt{dynamic(1)} slows down to $189.7\,\text{ms}$---nearly \textbf{$19\times$ slower}---because threads contend on OpenMP's internal work queue for every single pixel. When using dynamic scheduling, a coarse chunk size (e.g., $256$ or $1024$) or \texttt{guided} is essential.
+
+\textbf{MPI Compute vs.\ Communication Breakdown.} Figure~\ref{fig:mpi_comm} splits MPI runtime into local pixel computation and \texttt{MPI\_Allreduce} synchronization. Because our fused \texttt{MPI\_Allreduce} sends only $2K$ doubles per iteration, communication overhead is very small on large workloads ($2.3\%$ at $P=2$ and $14.7\%$ at $P=4$ on $6.0\text{M}$ pixels). In contrast, on the smaller $270\text{K}$-pixel image at $P=8$, oversubscribing 8 processes onto 4 physical cores causes ranks to wait on each other at every collective barrier, pushing communication/wait time up to $77.3\%$ of total loop time.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.76\textwidth]{assets/charts/mpi_comm_breakdown.png}
+    \vspace{-4pt}
+    \caption{MPI local compute time vs.\ \texttt{MPI\_Allreduce} communication and synchronization share across $P \in \{1, 2, 4, 8\}$ on (a)~$270\text{K}$ pixels and (b)~$6.0\text{M}$ pixels.}
+    \label{fig:mpi_comm}
+    \vspace{-5pt}
+\end{figure}
+
+% ==============================================================================
+% SECTION 5: CONCLUSION
+% ==============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+Table~\ref{tab:synthesis} summarizes the practical trade-offs between our three implementations.
+
+\begin{table}[H]
+\vspace{-2pt}
+\centering
+\caption{Comparison of Sequential, OpenMP, and MPI 1D $K$-Means implementations.}
+\label{tab:synthesis}
+\small
+\renewcommand{\arraystretch}{0.95}
+\begin{tabular}{@{}p{0.19\textwidth}p{0.21\textwidth}p{0.255\textwidth}p{0.25\textwidth}@{}}
+\toprule
+\textbf{Feature} & \textbf{Sequential (\texttt{kmeans\_seq})} & \textbf{OpenMP (\texttt{kmeans\_omp})} & \textbf{MPI (\texttt{kmeans\_mpi})} \\
+\midrule
+Memory Model       & Single thread, shared buffer & Shared image buffer + thread-private $K$-arrays & Separate process memory ($\approx N/P$ pixels/rank) \\
+Per-Iteration Sync & None & Single \texttt{\#pragma omp critical} merge of $K$ sums & Single fused $2K$-double \texttt{MPI\_Allreduce} \\
+Uneven Input Sizes & Standard loop & Handled by OpenMP loop scheduler & \texttt{counts}/\texttt{displs} with \texttt{MPI\_Scatterv}/\texttt{Gatherv} \\
+Best Use Case      & Very small images ($<50\text{K}$ px) & Single-machine multicore runs with low startup cost & Large multi-megapixel images or multi-node clusters \\
+Peak Speedup       & $1.00\times$ (baseline) & Up to $3.89\times$ ($2048^2$, $T=4$) & Up to $4.00\times$ ($1536^2$, $P=4$) \\
+\bottomrule
+\end{tabular}
+\renewcommand{\arraystretch}{1.0}
+\vspace{-2pt}
+\end{table}
+
+Overall, parallelizing 1D $K$-Means grayscale segmentation with both OpenMP and MPI achieved substantial speedups (up to $3.89\times$--$4.00\times$ on a 4-core CPU) while preserving 100\% pixel-identical outputs across all worker counts and edge cases. \textbf{Sequential} remains sufficient for tiny images where parallel startup overhead dominates; \textbf{OpenMP} offers the simplest shared-memory integration and lowest overhead on short single-machine runs (provided \texttt{static}, \texttt{guided}, or coarse chunking is used rather than \texttt{dynamic(1)}); and \textbf{MPI} delivers strong, consistent scaling on large multi-megapixel images thanks to one-time local buffer partitioning and minimal $2K$-element collective reductions, while naturally extending beyond a single machine to distributed clusters.
+
+% ==============================================================================
+% MODULAR APPENDIX TOGGLE: Automatic K Selection (Histogram Silhouette Score)
+% To exclude Appendix A from the compiled PDF, comment out the \input line below.
+% ==============================================================================
+\input{appendix_auto_k}
+
+\end{document}
