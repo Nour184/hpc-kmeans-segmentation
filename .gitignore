@@ -38,6 +38,7 @@ Release/
 .vscode/
 .antigravity/
 .idea/
+.history/
 
 # Generated segmented images (keep the folder via .gitkeep)
 data/output/*
