@@ -48,3 +48,20 @@ data/output/*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# LaTeX temporary build files
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+*.lof
+*.lot
+*.bbl
+*.blg
+*.xdv
+
+# Uncomment the line below if you do NOT want to push the compiled PDF
+# report/*.pdf
