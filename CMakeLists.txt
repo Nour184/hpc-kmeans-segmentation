@@ -49,7 +49,11 @@ find_package(OpenMP)
 if(OpenMP_CXX_FOUND)
     add_executable(kmeans_omp
         src/openmp/main_omp.cpp
+        src/openmp/assign_omp.cpp
+        src/openmp/update_omp.cpp
+        src/openmp/kmeans_omp.h
     )
+    target_include_directories(kmeans_omp PRIVATE "${CMAKE_SOURCE_DIR}/src/openmp")
     target_link_libraries(kmeans_omp PRIVATE common_io OpenMP::OpenMP_CXX)
 else()
     message(WARNING "OpenMP not found: skipping kmeans_omp target.")

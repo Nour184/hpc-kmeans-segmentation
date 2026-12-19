@@ -93,7 +93,30 @@ int main() {
                 continue;
             }
 
-            command = prefix + "kmeans_omp" + ext + " " + quotedArgs + " " + to_string(workers);
+            int schedule_choice;
+            cout << "Choose schedule type (1-> static, 2-> dynamic, 3-> guided, default: static): ";
+            cin >> schedule_choice;
+            if(cin.fail() || schedule_choice < 1 || schedule_choice > 3){
+                cin.clear();
+                cin.ignore(1000, '\n');
+                cout << "Error: choose from 1 to 3 only. Will default to static.\n";
+                schedule_choice = 1;
+                //continue;
+            }
+            string scheduleName = schedule_choice == 1 ? "static" : (schedule_choice == 2 ? "dynamic" : "guided");
+
+            int chuncksize;
+            cout << "Define chunk size: (hint: no. > 0 or it will default to 0)\n";
+            cin >> chuncksize;
+            if(cin.fail() || chuncksize < 0){
+                cin.clear();
+                cin.ignore(1000, '\n');
+                cout << "Error: chunk size is invalid. Will default to 0.\n";
+                chuncksize = 0; //default
+                //continue;
+            }
+
+            command = prefix + "kmeans_omp" + ext + " " + quotedArgs + " " + to_string(workers) + " " + scheduleName + " " + to_string(chuncksize);
         }
         else if (choice == 3) {
             cout << "Number of processes: ";
